@@ -246,14 +246,30 @@ def compose_tree_items(max_num):
 _WP_NAMES = ['小明', '小红', '小华', '小丽', '东东', '花花',
              '亮亮', '方方', '妈妈', '爸爸']
 
+# 每个物品自带允许的「得到 / 失去」动词，保证语义通顺：
+# 不会出现「吃了小花」「用了苹果」「摘了橡皮」这类反常识搭配。
 _WP_ITEMS = [
-    ('个', '苹果'), ('把', '尺子'), ('本', '练习本'), ('支', '铅笔'),
-    ('只', '小鸟'), ('朵', '小花'), ('块', '橡皮'), ('颗', '糖果'),
-    ('串', '葡萄'), ('张', '贴纸'),
+    # (量词, 名称,   get 动词,                    lose 动词)
+    ('个', '苹果',   ['买了', '摘了', '拿了'],    ['吃了', '送了']),
+    ('把', '尺子',   ['买了', '拿了'],            ['送了', '丢了']),
+    ('本', '练习本', ['买了', '拿了'],            ['送了', '用了']),
+    ('支', '铅笔',   ['买了', '拿了', '捡了'],    ['送了', '丢了', '用了']),
+    ('朵', '小花',   ['摘了', '拿了'],            ['送了', '丢了']),
+    ('块', '橡皮',   ['买了', '拿了', '捡了'],    ['送了', '丢了', '用了']),
+    ('颗', '糖果',   ['买了', '拿了'],            ['吃了', '送了']),
+    ('串', '葡萄',   ['买了', '摘了', '拿了'],    ['吃了', '送了']),
+    ('张', '贴纸',   ['买了', '拿了'],            ['送了', '用了']),
 ]
 
-_WP_GET_VERBS = ['买了', '摘了', '捡了', '又拿了']
-_WP_LOSE_VERBS = ['送了', '吃了', '用了', '丢了']
+
+# 问句尾口诀：对应一年级应用题口诀表
+#   加法：一共 / 总共 / 合起来
+#   减法还剩：还剩 / 还有
+#   减法比较：多几 / 多多少 / 少几 / 少多少
+_SUM_QUESTIONS = ['一共有多少', '总共有多少', '合起来一共有多少']
+_REMAIN_QUESTIONS = ['还剩多少', '还有多少']
+_MORE_TAILS = ['多几', '多多少']
+_LESS_TAILS = ['少几', '少多少']
 
 
 def word_problem_items(max_num):
@@ -275,43 +291,53 @@ def word_problem_items(max_num):
 
     for a in range(1, max_num + 1):
         for b in range(1, max_num - a + 1):
-            # ── 加法：{人}有{a}个{物}，又{动}了{b}个，一共有多少个？
+            # ── 加法：{人}有{a}个{物}，又{动}了{b}个，{人}{一共/总共/合起来}有多少{物}？
             _add(('add-more', a, b),
                  f'{{name}}有{{a}}{{}}{{}}，又{{get}}{{b}}{{}}{{}}，'
-                 f'{{name}}一共有多少{{}}{{}}？',
+                 f'{{name}}{{sum_q}}{{}}{{}}？',
                  '+', a, b)
 
-            # ── 加法：{人1}有{a}个{物}，{人2}有{b}个，一共有多少个？
+            # ── 加法：{人1}有{a}个{物}，{人2}有{b}个，他们{一共/总共/合起来}有多少{物}？
             _add(('add-together', a, b),
                  f'{{name}}有{{a}}{{}}{{}}，{{name2}}有{{b}}{{}}{{}}，'
-                 f'他们一共有多少{{}}{{}}？',
+                 f'他们{{sum_q}}{{}}{{}}？',
                  '+', a, b)
 
     for a in range(1, max_num + 1):
         for b in range(1, a + 1):
-            # ── 减法：{人}有{a}个{物}，{动}了{b}个，还剩多少个？
+            # ── 减法：{人}有{a}个{物}，{动}了{b}个，{还剩/还有}多少{物}？
             _add(('sub-lose', a, b),
                  f'{{name}}有{{a}}{{}}{{}}，{{lose}}{{b}}{{}}{{}}，'
-                 f'还剩多少{{}}{{}}？',
+                 f'{{remain_q}}{{}}{{}}？',
                  '-', a, b)
 
-            if a != b:
-                # ── 比较：{人1}有{a}个{物}，{人2}有{b}个，{人1}比{人2}多几个？
+            if a > b:
+                # ── 比较（多）：{人1}有{a}{物}，{人2}有{b}{物}，{人1}比{人2}{多几/多多少}{物}？
                 _add(('cmp-more', a, b),
                      f'{{name}}有{{a}}{{}}{{}}，{{name2}}有{{b}}{{}}{{}}，'
-                     f'{{name}}比{{name2}}多几{{}}{{}}？',
+                     f'{{name}}比{{name2}}{{more_t}}{{}}{{}}？',
+                     '-', a, b)
+
+                # ── 比较（少）：对称题，{人2}比{人1}{少几/少多少}{物}？
+                _add(('cmp-less', a, b),
+                     f'{{name}}有{{a}}{{}}{{}}，{{name2}}有{{b}}{{}}{{}}，'
+                     f'{{name2}}比{{name}}{{less_t}}{{}}{{}}？',
                      '-', a, b)
 
     return items
 
 
 def _wp_fill_template(template, a, b):
-    """把带 {} 占位的应用题模板填上随机人名/物品/动词。"""
+    """把带 {} 占位的应用题模板填上随机人名/物品/动词/问句尾。"""
     import random as _rnd
     n1, n2 = _rnd.sample(_WP_NAMES, 2)
-    mw, item = _rnd.choice(_WP_ITEMS)
-    get_v = _rnd.choice(_WP_GET_VERBS)
-    lose_v = _rnd.choice(_WP_LOSE_VERBS)
+    mw, item, get_verbs, lose_verbs = _rnd.choice(_WP_ITEMS)
+    get_v = _rnd.choice(get_verbs)
+    lose_v = _rnd.choice(lose_verbs)
+    sum_q = _rnd.choice(_SUM_QUESTIONS)
+    remain_q = _rnd.choice(_REMAIN_QUESTIONS)
+    more_t = _rnd.choice(_MORE_TAILS)
+    less_t = _rnd.choice(_LESS_TAILS)
     return (template
             .replace('{name}', n1, 1)
             .replace('{name2}', n2, 1)
@@ -321,6 +347,10 @@ def _wp_fill_template(template, a, b):
             .replace('{b}', str(b))
             .replace('{get}', get_v)
             .replace('{lose}', lose_v)
+            .replace('{sum_q}', sum_q)
+            .replace('{remain_q}', remain_q)
+            .replace('{more_t}', more_t)
+            .replace('{less_t}', less_t)
             .replace('{}', mw, 1).replace('{}', item, 1)
             .replace('{}', mw, 1).replace('{}', item, 1)
             .replace('{}', mw, 1).replace('{}', item, 1)

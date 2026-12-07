@@ -24,7 +24,7 @@ from .renderers import add_word_problem_question
 
 
 IDEAL_COLS = 2
-ROW_HEIGHT_CM = 3.2
+ROW_HEIGHT_CM = 2.35   # 2 列 × 10 行 = 每页正好 20 道；再高就翻页
 
 
 def add_section(doc, count, max_num, title=None, rows=None):
